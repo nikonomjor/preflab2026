@@ -1,0 +1,43 @@
+{
+  "files": [
+    "kernel.c"
+  ],
+  "cflags": [
+    "-std=gnu17",
+    "-O3",
+    "-march=native",
+    "-fPIC",
+    "-shared",
+    "-pthread"
+  ],
+  "ldflags": [
+    "-lm"
+  ],
+  "check_sizes": [
+    1,
+    2,
+    3,
+    7,
+    100,
+    10000,
+    100003
+  ],
+  "check_seeds_per_size": 2,
+  "timing_size": 1048576,
+  "timing_runs": 5,
+  "pass_speedup": 3.2,
+  "variants": [
+    {
+      "name": "均匀",
+      "args": [
+        "0"
+      ]
+    },
+    {
+      "name": "前轻后重",
+      "args": [
+        "1"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,55 @@
+{
+  "files": [
+    "kernel.c"
+  ],
+  "cflags": [
+    "-std=gnu17",
+    "-O3",
+    "-march=native",
+    "-fPIC",
+    "-shared",
+    "-pthread"
+  ],
+  "ldflags": [
+    "-lm"
+  ],
+  "check_sizes": [
+    1,
+    2,
+    3,
+    5,
+    8,
+    17,
+    31,
+    33,
+    64,
+    65,
+    100,
+    257,
+    1000,
+    1531
+  ],
+  "check_seeds_per_size": 2,
+  "timing_size": 4096,
+  "timing_runs": 5,
+  "variants": [
+    {
+      "name": "解码",
+      "args": [
+        "0"
+      ]
+    },
+    {
+      "name": "均衡",
+      "args": [
+        "1"
+      ]
+    },
+    {
+      "name": "倾斜",
+      "args": [
+        "2"
+      ]
+    }
+  ]
+}

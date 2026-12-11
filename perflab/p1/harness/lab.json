@@ -1,0 +1,52 @@
+{
+  "files": [
+    "kernel.c"
+  ],
+  "cflags": [
+    "-std=gnu17",
+    "-O3",
+    "-march=native",
+    "-fPIC",
+    "-shared",
+    "-pthread"
+  ],
+  "ldflags": [
+    "-lm"
+  ],
+  "check_sizes": [
+    1,
+    2,
+    3,
+    5,
+    31,
+    32,
+    33,
+    53,
+    257,
+    1000,
+    4096
+  ],
+  "check_seeds_per_size": 2,
+  "timing_size": 4096,
+  "timing_runs": 5,
+  "variants": [
+    {
+      "name": "平滑",
+      "args": [
+        "0"
+      ]
+    },
+    {
+      "name": "纹理",
+      "args": [
+        "1"
+      ]
+    },
+    {
+      "name": "混合",
+      "args": [
+        "2"
+      ]
+    }
+  ]
+}

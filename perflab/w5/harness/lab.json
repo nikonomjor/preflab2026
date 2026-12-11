@@ -1,0 +1,33 @@
+{
+  "files": [
+    "kernel.c"
+  ],
+  "cflags": [
+    "-std=gnu17",
+    "-O3",
+    "-march=native",
+    "-fPIC",
+    "-shared",
+    "-pthread"
+  ],
+  "ldflags": [
+    "-lm"
+  ],
+  "check_sizes": [
+    1,
+    2,
+    3,
+    1023,
+    1024,
+    1025,
+    2047,
+    2048,
+    4097,
+    100000,
+    1000003
+  ],
+  "check_seeds_per_size": 2,
+  "timing_size": 67108864,
+  "timing_runs": 5,
+  "pass_speedup": 3
+}

@@ -1,0 +1,46 @@
+{
+  "files": [
+    "kernel.c"
+  ],
+  "cflags": [
+    "-std=gnu17",
+    "-O3",
+    "-march=native",
+    "-fPIC",
+    "-shared",
+    "-pthread"
+  ],
+  "ldflags": [
+    "-lm"
+  ],
+  "check_sizes": [
+    1,
+    2,
+    3,
+    7,
+    8,
+    9,
+    31,
+    64,
+    1000,
+    100000
+  ],
+  "check_seeds_per_size": 2,
+  "timing_size": 33554432,
+  "timing_runs": 5,
+  "pass_speedup": 1.6,
+  "variants": [
+    {
+      "name": "随机",
+      "args": [
+        "0"
+      ]
+    },
+    {
+      "name": "成段",
+      "args": [
+        "1"
+      ]
+    }
+  ]
+}

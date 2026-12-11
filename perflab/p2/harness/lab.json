@@ -1,0 +1,49 @@
+{
+  "files": [
+    "kernel.c"
+  ],
+  "cflags": [
+    "-std=gnu17",
+    "-O3",
+    "-march=native",
+    "-fPIC",
+    "-shared",
+    "-pthread"
+  ],
+  "ldflags": [
+    "-lm"
+  ],
+  "check_sizes": [
+    1,
+    7,
+    8,
+    9,
+    1000,
+    4096,
+    100000,
+    1000000
+  ],
+  "check_seeds_per_size": 2,
+  "timing_size": 4194304,
+  "timing_runs": 5,
+  "variants": [
+    {
+      "name": "倾斜",
+      "args": [
+        "0"
+      ]
+    },
+    {
+      "name": "均匀",
+      "args": [
+        "1"
+      ]
+    },
+    {
+      "name": "大客户表",
+      "args": [
+        "2"
+      ]
+    }
+  ]
+}
