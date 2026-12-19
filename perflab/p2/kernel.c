@@ -1,69 +1,97 @@
+#include "kernel.h"
+#include <immintrin.h>
+#include <pthread.h>
 #include <stdlib.h>
 #include <string.h>
-#include "kernel.h"
 
-/* 链地址哈希表：客户键 → (nation, segment) */
-typedef struct Node {
-    uint32_t key;
-    uint8_t nation;
-    uint8_t segment;
-    struct Node *next;
-} Node;
+typedef struct {
+    const FactTable *f;
+    const uint64_t *table;
+    size_t mask;
+    int64_t lo, hi;
+    int64_t rev[NATIONS][YEARS], cnt[NATIONS][YEARS];
+} Job;
 
-static int is_leap(int year) { return (year % 4 == 0 && year % 100 != 0) || year % 400 == 0; }
-
-static int year_of(uint32_t day)
+static inline void probe(Job *j, int64_t i)
 {
-    int year = FIRST_YEAR;
-    for (;;) {
-        uint32_t len = is_leap(year) ? 366 : 365;
-        if (day < len) return year;
-        day -= len;
-        year++;
+    const FactTable *f = j->f;
+    uint32_t key = f->cust_key[i];
+    size_t pos = key & j->mask;
+    uint64_t entry;
+    while ((entry = j->table[pos])) {
+        if ((uint32_t)entry == key) {
+            unsigned g = (entry >> 32) - 1;
+            uint32_t d = f->date[i];
+            // Jan 1 offsets, including the leap days in 1992 and 1996.
+            int y = (d >= 366) + (d >= 731) + (d >= 1096) +
+                    (d >= 1461) + (d >= 1827) + (d >= 2192);
+            j->rev[g][y] += (int64_t)f->price[i] * (100 - f->discount[i]);
+            j->cnt[g][y]++;
+            break;
+        }
+        pos = (pos + 1) & j->mask;
     }
+}
+
+static void *worker(void *arg)
+{
+    Job *j = arg;
+    const uint8_t *q = j->f->quantity;
+    int64_t i = j->lo;
+    for (; i <= j->hi - 32; i += 32) {
+        __m256i v = _mm256_loadu_si256((const __m256i *)(q+i));
+        unsigned bits = _mm256_movemask_epi8(_mm256_cmpgt_epi8(_mm256_set1_epi8(25), v));
+        while (bits) {
+            probe(j, i + __builtin_ctz(bits));
+            bits &= bits - 1;
+        }
+    }
+    for (; i < j->hi; i++) if (q[i] < 25) probe(j, i);
+    return NULL;
 }
 
 void run_query(const FactTable *fact, const CustomerTable *cust,
                int64_t revenue[NATIONS][YEARS], int64_t count[NATIONS][YEARS])
 {
-    memset(revenue, 0, sizeof(int64_t) * NATIONS * YEARS);
-    memset(count, 0, sizeof(int64_t) * NATIONS * YEARS);
-
-    /* 1. 用客户表建哈希表 */
-    uint64_t nbuckets = 1;
-    while (nbuckets < (uint64_t)cust->n) nbuckets <<= 1;
-    Node **buckets = calloc(nbuckets, sizeof(Node *));
-    if (!buckets) abort();
+    size_t selected = 0;
+    for (int64_t i = 0; i < cust->n; i++) selected += cust->segment[i] == 1;
+    size_t cap = 1;
+    while (cap < 4 * selected) cap *= 2;
+    uint64_t *table = calloc(cap, sizeof(*table));
+    if (!table) abort();
+    // Store nation+1 above the unmodified key so key zero is valid.
     for (int64_t i = 0; i < cust->n; i++) {
-        Node *node = malloc(sizeof(Node));
-        if (!node) abort();
-        node->key = cust->key[i];
-        node->nation = cust->nation[i];
-        node->segment = cust->segment[i];
-        uint64_t b = node->key % nbuckets;
-        node->next = buckets[b];
-        buckets[b] = node;
+        if (cust->segment[i] != 1) continue;
+        uint32_t key = cust->key[i];
+        size_t pos = key & (cap-1);
+        while (table[pos]) pos = (pos+1) & (cap-1);
+        table[pos] = ((uint64_t)(cust->nation[i]+1) << 32) | key;
     }
-
-    /* 2. 逐行扫描事实表：探测哈希表，过滤，按 (nation, year) 聚合 */
-    for (int64_t i = 0; i < fact->n; i++) {
-        uint32_t k = fact->cust_key[i];
-        Node *node = buckets[k % nbuckets];
-        while (node && node->key != k) node = node->next;
-        if (node->segment == 1 && fact->quantity[i] < 25) {
-            int y = year_of(fact->date[i]) - FIRST_YEAR;
-            revenue[node->nation][y] += (int64_t)fact->price[i] * (100 - fact->discount[i]);
-            count[node->nation][y]++;
+    Job jobs[4] = {0};
+    int p = fact->n >= 32768 ? 4 : 1;
+    for (int i = 0; i < p; i++) {
+        jobs[i].f = fact;
+        jobs[i].table = table;
+        jobs[i].mask = cap-1;
+        jobs[i].lo = fact->n*i/p;
+        jobs[i].hi = fact->n*(i+1)/p;
+    }
+    pthread_t threads[3];
+    int started[3];
+    for (int i = 1; i < p; i++) {
+        started[i-1] = !pthread_create(&threads[i-1], NULL, worker, &jobs[i]);
+        if (!started[i-1]) worker(&jobs[i]);
+    }
+    worker(&jobs[0]);
+    for (int i = 1; i < p; i++)
+        if (started[i-1]) pthread_join(threads[i-1], NULL);
+    for (int g = 0; g < NATIONS; g++)
+        for (int y = 0; y < YEARS; y++) {
+            revenue[g][y] = count[g][y] = 0;
+            for (int i = 0; i < p; i++) {
+                revenue[g][y] += jobs[i].rev[g][y];
+                count[g][y] += jobs[i].cnt[g][y];
+            }
         }
-    }
-
-    for (uint64_t b = 0; b < nbuckets; b++) {
-        Node *node = buckets[b];
-        while (node) {
-            Node *next = node->next;
-            free(node);
-            node = next;
-        }
-    }
-    free(buckets);
+    free(table);
 }
